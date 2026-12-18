@@ -1063,6 +1063,17 @@ footer {
   color: #75848b;
 }
 
+.survey-actions .survey-privacy {
+  color: #596970;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.survey-actions .survey-status:empty {
+  min-height: 0;
+  margin: 0;
+}
+
 .survey-status {
   min-height: 1.5rem;
 }
