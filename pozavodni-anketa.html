@@ -4,19 +4,19 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <title>Pozávodní anketa - EPO Survival 2026</title>
+    <title>Pozávodní anketa - EPO Survival 2027</title>
     <meta
       name="description"
-      content="Pozávodní anketa EPO Survival 2026 pro hodnocení závodu, organizace, disciplín a služeb."
+      content="Pozávodní anketa EPO Survival 2027 pro hodnocení závodu, organizace, disciplín a služeb."
     />
     <link rel="canonical" href="https://eposurvival.cz/pozavodni-anketa.html" />
     <meta property="og:locale" content="cs_CZ" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="EPO Survival" />
-    <meta property="og:title" content="Pozávodní anketa - EPO Survival 2026" />
+    <meta property="og:title" content="Pozávodní anketa - EPO Survival 2027" />
     <meta
       property="og:description"
-      content="Dejte nám zpětnou vazbu k EPO Survivalu 2026. Pomůže nám to připravit další ročník."
+      content="Dejte nám zpětnou vazbu k EPO Survivalu 2027. Pomůže nám to připravit další ročník."
     />
     <meta
       property="og:url"
@@ -30,10 +30,10 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="EPO Survival" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Pozávodní anketa - EPO Survival 2026" />
+    <meta name="twitter:title" content="Pozávodní anketa - EPO Survival 2027" />
     <meta
       name="twitter:description"
-      content="Dejte nám zpětnou vazbu k EPO Survivalu 2026. Pomůže nám to připravit další ročník."
+      content="Dejte nám zpětnou vazbu k EPO Survivalu 2027. Pomůže nám to připravit další ročník."
     />
     <meta
       name="twitter:image"
@@ -107,7 +107,7 @@
     <section class="survey-hero has-colored-bg">
       <div class="row">
         <div class="medium-10 medium-centered columns">
-          <p class="survey-kicker">EPO Survival 2026</p>
+          <p class="survey-kicker">EPO Survival 2027</p>
           <h1>Pozávodní anketa</h1>
           <p class="hero-lead">
             Pomozte nám doladit další ročník EPO Survivalu. Většina otázek je
@@ -593,6 +593,17 @@
             </fieldset>
 
             <div class="survey-actions">
+              <p>
+                Do prohlížeče nic neukládáme. Kvůli ochraně před opakovaným
+                odesíláním přijímáme z téhož připojení a prohlížeče jednu odpověď
+                za 24 hodin.
+              </p>
+              <p>
+                Server z IP adresy a údajů o prohlížeči vytvoří pomocí tajného
+                klíče hash pro tuto anketu. Hash a čas vypršení blokace ukládá
+                odděleně od odpovědí až do odstranění dat ankety. IP adresu,
+                údaje o prohlížeči ani hash k odpovědím nepřipojujeme.
+              </p>
               <button class="radius button" type="submit">
                 Odeslat anketu
               </button>
@@ -675,36 +686,16 @@
         );
         var submitButton = form && form.querySelector("button[type='submit']");
         var status = form && form.querySelector(".survey-status");
-        var browserIdKey = "epo_survival_survey_browser_id";
+        var submitting = false;
+        var submitted = false;
+
+        // Remove the identifier left by the previous version; never create one.
+        try {
+          localStorage.removeItem("epo_survival_survey_browser_id");
+        } catch (error) {}
 
         if (form) {
           form.classList.add("notes-enhanced");
-        }
-
-        function getBrowserId() {
-          var existing = "";
-
-          try {
-            existing = localStorage.getItem(browserIdKey) || "";
-          } catch (error) {
-            existing = "";
-          }
-
-          if (existing) {
-            return existing;
-          }
-
-          var generated =
-            "browser_" +
-            Date.now().toString(36) +
-            "_" +
-            Math.random().toString(36).slice(2, 12);
-
-          try {
-            localStorage.setItem(browserIdKey, generated);
-          } catch (error) {}
-
-          return generated;
         }
 
         function setStatus(message, type) {
@@ -722,9 +713,7 @@
 
         function getFormPayload() {
           var data = new FormData(form);
-          var payload = {
-            browser_id: getBrowserId(),
-          };
+          var payload = {};
 
           data.forEach(function (value, key) {
             payload[key] = value;
@@ -784,6 +773,11 @@
           form.addEventListener("submit", function (event) {
             event.preventDefault();
 
+            if (submitting || submitted) {
+              return;
+            }
+            submitting = true;
+
             if (submitButton) {
               submitButton.disabled = true;
               submitButton.textContent = "Odesílám...";
@@ -799,19 +793,37 @@
               body: JSON.stringify(getFormPayload()),
             })
               .then(function (response) {
+                if (response.status === 429) {
+                  var seconds = Number(response.headers.get("Retry-After"));
+                  var message = "Z tohoto připojení a prohlížeče už byla anketa nedávno odeslána.";
+                  if (seconds > 0) {
+                    message += " Další odpověď lze odeslat přibližně za " +
+                      Math.ceil(seconds / 60) + " min.";
+                  }
+                  var limitError = new Error(message);
+                  limitError.isRateLimit = true;
+                  throw limitError;
+                }
                 if (!response.ok) {
-                  throw new Error("Odeslání se nezdařilo.");
+                  throw new Error("Odeslání se nepodařilo. Zkuste to prosím znovu později.");
                 }
 
                 return response.json();
               })
               .then(function () {
+                submitted = true;
+                submitting = false;
                 setStatus("Děkujeme, anketa byla odeslána.", "is-success");
                 form.classList.add("survey-submitted");
+                if (submitButton) {
+                  submitButton.textContent = "Anketa odeslána";
+                }
               })
-              .catch(function () {
+              .catch(function (error) {
+                submitting = false;
                 setStatus(
-                  "Odeslání se nepodařilo. Zkuste to prosím znovu později.",
+                  error.isRateLimit ? error.message :
+                    "Odeslání se nepodařilo. Zkuste to prosím znovu později.",
                   "is-error",
                 );
 
